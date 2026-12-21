@@ -1,76 +1,110 @@
-// WonderNest Academy - small interactive features for the homepage
-
-const menuToggle = document.getElementById("menuToggle");
-const mainNav = document.getElementById("mainNav");
-
-menuToggle.addEventListener("click", function () {
-    const isOpen = mainNav.classList.toggle("nav-open");
-    menuToggle.setAttribute("aria-expanded", isOpen);
-    menuToggle.textContent = isOpen ? "✕" : "☰";
-});
-
-const classSearch = document.getElementById("classSearch");
-const subjectFilter = document.getElementById("subjectFilter");
-const ageFilter = document.getElementById("ageFilter");
-const formatFilter = document.getElementById("formatFilter");
-const lessonFilter = document.getElementById("lessonFilter");
-const resetFilters = document.getElementById("resetFilters");
-const resultsCount = document.getElementById("resultsCount");
-const classCards = document.querySelectorAll(".class-card");
-
-function filterClasses() {
-    const searchTerm = classSearch.value.trim().toLowerCase();
-    const selectedSubject = subjectFilter.value;
-    const selectedAge = ageFilter.value;
-    const selectedFormat = formatFilter.value;
-    const selectedLesson = lessonFilter.value;
-    let visibleCount = 0;
-
-    classCards.forEach(function (card) {
-        const cardText = card.textContent.toLowerCase();
-        const matchesSearch = cardText.includes(searchTerm);
-        const matchesSubject = selectedSubject === "all" || card.dataset.subject === selectedSubject;
-        const matchesAge = selectedAge === "all" || card.dataset.age === selectedAge;
-        const matchesFormat = selectedFormat === "all" || card.dataset.format === selectedFormat;
-        const matchesLesson = selectedLesson === "all" || card.dataset.lesson === selectedLesson;
-        const shouldShow = matchesSearch && matchesSubject && matchesAge && matchesFormat && matchesLesson;
-
-        card.hidden = !shouldShow;
-
-        if (shouldShow) {
-            visibleCount++;
-        }
+"use strict";
+(() => {
+  const catalog = window.IVA_CATALOG || [];
+  const config = window.IVA_CONFIG || {};
+  const qs = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+  const safe = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+  const colors = new Set(["sky","rose","lavender","mint","gold","peach"]);
+  const color = (value) => colors.has(value) ? value : "sky";
+  const courseLink = (c) => "course.html?id=" + encodeURIComponent(c.id);
+  const bookingLink = (c) => "demo-booking.html?course=" + encodeURIComponent(c.id);
+  const whatsAppLink = (message) => "https://wa.me/" + config.whatsapp + "?text=" + encodeURIComponent(message);
+  const emailLink = (subject, message) => "mailto:" + config.email + "?subject=" + encodeURIComponent(subject) + "&body=" + encodeURIComponent(message);
+  const waitlistMessage = (course) => "Hello Intl Virtual Academy! I am interested in the upcoming recorded course: " + course.title + ". Please let me know when enrolment opens. Thank you!";
+  const menuToggle = $("menuToggle");
+  const nav = $("mainNav");
+  if (menuToggle && nav) {
+    const close = () => {
+      nav.classList.remove("nav-open");
+      menuToggle.setAttribute("aria-expanded","false");
+      menuToggle.setAttribute("aria-label","Open navigation");
+      menuToggle.textContent = "☰";
+    };
+    menuToggle.addEventListener("click", () => {
+      if (nav.classList.contains("nav-open")) return close();
+      nav.classList.add("nav-open");
+      menuToggle.setAttribute("aria-expanded","true");
+      menuToggle.setAttribute("aria-label","Close navigation");
+      menuToggle.textContent = "✕";
     });
+    nav.querySelectorAll("a").forEach(a => a.addEventListener("click",close));
+    document.addEventListener("keydown", e => { if(e.key === "Escape" && nav.classList.contains("nav-open")) { close(); menuToggle.focus(); } });
+  }
+  document.querySelectorAll("[data-year]").forEach(el => { el.textContent = new Date().getFullYear(); });
 
-    resultsCount.textContent = "Showing " + visibleCount + " sample class" + (visibleCount === 1 ? "" : "es");
-}
-
-classSearch.addEventListener("input", filterClasses);
-subjectFilter.addEventListener("change", filterClasses);
-ageFilter.addEventListener("change", filterClasses);
-formatFilter.addEventListener("change", filterClasses);
-lessonFilter.addEventListener("change", filterClasses);
-
-resetFilters.addEventListener("click", function () {
-    classSearch.value = "";
-    subjectFilter.value = "all";
-    ageFilter.value = "all";
-    formatFilter.value = "all";
-    lessonFilter.value = "all";
-    filterClasses();
-});
-
-document.querySelectorAll("[data-subject-link]").forEach(function (link) {
-    link.addEventListener("click", function () {
-        subjectFilter.value = link.dataset.subjectLink;
-        filterClasses();
+  const renderCard = (course) => {
+    const planned = course.status === "coming-soon";
+    return '<article class="course-card"><div class="course-art '+color(course.color)+'"><span class="art-symbol" aria-hidden="true">'+safe(course.icon)+'</span><span class="course-format">'+safe(course.format)+'</span></div><div class="course-content"><div class="course-meta"><span>'+safe(course.subject)+'</span><span>'+safe(course.age)+'</span></div><h3>'+safe(course.title)+'</h3><p>'+safe(course.description)+'</p>'+(planned?'<div style="margin-bottom:10px"><span class="pill-status">Coming soon</span></div>':'')+'<a class="button-link" href="'+courseLink(course)+'">'+(planned?"Course details & interest list":"View class details")+' <span aria-hidden="true">→</span></a></div></article>';
+  };
+  document.querySelectorAll("[data-catalog]").forEach(el => {
+    const mode=el.dataset.catalog;
+    let courses = catalog;
+    if(mode==="featured-live") courses = catalog.filter(c => c.featured && c.format !== "Recorded").slice(0,6);
+    if(mode==="featured-recorded") courses = catalog.filter(c => c.featured && c.format === "Recorded").slice(0,3);
+    if(mode==="recorded") courses = catalog.filter(c => c.format === "Recorded");
+    el.innerHTML = courses.length ? courses.map(renderCard).join("") : '<div class="empty">Course details will be announced here.</div>';
+  });
+  const filters=$("catalogFilters");
+  if(filters) {
+    const search=$("classSearch"), subject=$("subjectFilter"), format=$("formatFilter"), results=$("catalogResults"), count=$("resultsCount");
+    const choose = (select,value) => { if([...select.options].some(opt => opt.value===value)) select.value=value; };
+    choose(subject,qs.get("subject") || ""); choose(format,qs.get("format") || "");
+    search.value=qs.get("q") || "";
+    const render = () => {
+      const needle = search.value.trim().toLowerCase();
+      const courses = catalog.filter(c => (!subject.value || c.subject===subject.value) && (!format.value || c.format===format.value) && [c.title,c.description,c.subject,c.format,...c.topics].join(" ").toLowerCase().includes(needle));
+      count.textContent = courses.length + (courses.length === 1 ? " course found" : " courses found");
+      results.innerHTML = courses.length ? courses.map(renderCard).join("") : '<div class="empty" style="grid-column:1/-1"><h3>No classes match your search.</h3><p>Try another keyword or clear the filters.</p></div>';
+    };
+    filters.addEventListener("input",render);
+    filters.addEventListener("change",render);
+    filters.addEventListener("submit",e=>{e.preventDefault();render();});
+    filters.addEventListener("reset",e=>{e.preventDefault();search.value="";subject.value="";format.value="";render();});
+    render();
+  }
+  const detail=$("courseDetail");
+  if(detail) {
+    const course=catalog.find(c=>c.id===qs.get("id"));
+    if(!course) {
+      detail.innerHTML='<section class="section"><div class="container"><h1>Course not found</h1><p>Explore our catalogue to find an available class.</p><div class="actions" style="margin-top:20px"><a class="button button-primary" href="explore-classes.html">Browse courses</a></div></div></section>';
+    } else {
+      const planned=course.status==="coming-soon";
+      const recorded=course.format==="Recorded";
+      const isHttps=(url)=>{try{return new URL(url).protocol==="https:";}catch{return false;}};
+      const portal=recorded && !planned && isHttps(config.learnerPortal) ? '<a class="button button-primary" href="'+safe(config.learnerPortal)+'" target="_blank" rel="noopener noreferrer">Open learner portal →</a>' : '';
+      const message=waitlistMessage(course);
+      const actions=planned ? '<a class="button button-primary" href="'+safe(whatsAppLink(message))+'" target="_blank" rel="noopener noreferrer">Join interest list via WhatsApp →</a><a class="button button-secondary" href="'+safe(emailLink("Recorded course interest",message))+'">Email us</a>' : recorded ? portal || '<p>Contact the academy for secure enrolment information.</p>' : '<a class="button button-primary" href="'+bookingLink(course)+'">Request a free demo →</a><a class="button button-secondary" href="'+safe(whatsAppLink("Hello Intl Virtual Academy! I would like to ask about "+course.title+"."))+'" target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a>';
+      document.title=course.title+" | Intl Virtual Academy";
+      detail.innerHTML='<section class="page-hero"><div class="container"><p class="breadcrumbs"><a href="index.html">Home</a> / <a href="'+(recorded?"recorded-courses.html":"explore-classes.html")+'">Courses</a></p><div class="course-meta"><span>'+safe(course.format)+'</span><span>'+safe(course.subject)+'</span></div><h1 style="margin-top:12px">'+safe(course.title)+'</h1><p>'+safe(course.description)+'</p>'+(planned?'<p><span class="pill-status">Coming soon — not yet open for enrolment</span></p>':'')+'</div></section><section class="section"><div class="container detail-grid"><div class="card"><h2>What you can explore</h2><ul>'+course.topics.map(t=>'<li>'+safe(t)+'</li>').join("")+'</ul><h2>Who is this for?</h2><p>'+safe(course.age)+'. '+(planned?"The final course level, duration and lesson structure will be announced when the course launches.":"We will discuss the learner’s current level and goals before confirming a class.")+'</p></div><aside class="card"><h2>'+(planned?"Express your interest":recorded?"Course access":"Discuss this class")+'</h2><p>'+(planned?"Send a message to join the interest list. We will confirm details when the course is ready. No payment is required.":recorded?"Enrolment and access are handled by the academy’s authenticated learning platform.":"Ask about available teachers, schedule, learning format and fees. A booking is only confirmed after the academy replies.")+'</p><div class="actions">'+actions+'</div></aside></div></section>';
+    }
+  }
+  const booking=$("bookingForm");
+  if(booking) {
+    const subject=$("subject");
+    catalog.filter(c => c.format!=="Recorded").forEach(c => {
+      const option = document.createElement("option");
+      option.value=c.title;option.textContent=c.title;subject.append(option);
     });
-});
-
-const demoForm = document.getElementById("demoForm");
-const formMessage = document.getElementById("formMessage");
-
-demoForm.addEventListener("submit", function (event) {
-    event.preventDefault();
-    formMessage.textContent = "This demo form is working as a front-end preview only. It does not send or save your details yet.";
-});
+    const course=catalog.find(c=>c.id===qs.get("course") && c.format!=="Recorded");
+    if(course) subject.value=course.title;
+    if(["One-on-one","Group","Not sure"].includes(qs.get("format"))) $("classType").value=qs.get("format");
+    const date=$("demoDate"), now=new Date(), localDate=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+    date.min=localDate;
+    booking.addEventListener("submit",e=>{
+      e.preventDefault();
+      if(!booking.reportValidity()) return;
+      const data=new FormData(booking);
+      const text = ["Hello Intl Virtual Academy! I'd like to request a free demo.","","Parent/adult learner: "+data.get("name"),"Country / time zone: "+data.get("country"),"Learner age group: "+data.get("age"),"Subject: "+data.get("subject"),"Preferred format: "+data.get("format"),data.get("contact")?"Contact: "+data.get("contact"):"",data.get("date")?"Preferred date: "+data.get("date"):"",data.get("time")?"Preferred local time: "+data.get("time"):"",data.get("message")?"Learning goals: "+data.get("message"):"","Please confirm availability. Thank you!"].filter((x,i)=>x || i===1).join("\n");
+      const type=e.submitter?.value || "whatsapp";
+      const status=$("formMessage");
+      status.hidden=false;
+      status.textContent=type==="email"?"Your email draft is ready. Please press Send in your email app.":"Your WhatsApp message is ready. Please press Send in WhatsApp. Your demo is not yet confirmed.";
+      if(type==="email") window.location.href=emailLink("Free demo request",text);
+      else {
+        const link=document.createElement("a");
+        link.href=whatsAppLink(text);link.target="_blank";link.rel="noopener noreferrer";link.click();
+      }
+    });
+  }
+})();
