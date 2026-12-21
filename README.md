@@ -6,7 +6,7 @@ This is the upgraded HTML/CSS/JavaScript website, based on the academy's origina
 Open the folder, launch index.html with Live Server, or use `python -m http.server 8000` from the folder and open http://localhost:8000.
 
 ## Add or update courses
-For a no-code draft editor, open **tools/course-editor.html** in your browser. Add, edit or remove courses, save them to the draft, then download the new catalog.js and replace the project file. The editor is local-only and never publishes changes itself. Alternatively, edit the `window.IVA_CATALOG` array in **catalog.js**. Each object has a unique id (letters/numbers/hyphens), title, subject, format, age, icon, color, description, topics, status, and optional featured flag.
+For a no-code draft editor, open **tools/course-editor.html** in your browser. Add, edit or remove courses, save them to the draft, then download the new catalog.js and replace the project file. The editor is local-only and never publishes changes itself. Alternatively, edit the `window.IVA_CATALOG` array in **catalog.js**. Each object has a unique id (letters/numbers/hyphens), title, subject, format, age (level description), ageMin, ageMax, icon, color, description, topics, status, and optional featured flag.
 
 - New live course: use format "Live" and status "live".
 - Workshop: use format "Workshop" and status "enquiry".
@@ -28,3 +28,12 @@ The pages work on static hosting, including GitHub Pages, Vercel or Netlify. Con
 
 ## Before marketing the site
 Confirm actual class availability, fees, regulatory/business status, contact details and all curriculum descriptions. Review the privacy notice and add agreed enrolment/refund terms before taking payments. Only publish real testimonials and student images/videos with appropriate consent. Add official social profile links when supplied. Confirm domain ownership and connect a custom domain if desired.
+
+## Parent age finder and learning-level check
+- Every catalogue entry now includes integer ageMin/ageMax values from 4 through 18. These are suggested starting ages, not eligibility rules. Confirm course ranges with the academy before launch.
+- Parents can enter an exact age on the homepage and see matching courses, filter the full catalogue by age, or select a learning-path age band.
+- The free assessment asks nine original questions (three each in maths, English and reasoning). There are five age-banded question sets: 4–6, 7–9, 10–12, 13–15 and 16–18. Results are calculated locally; no personal information or answers are uploaded. This is an informal learning snapshot, not an accredited diagnostic or automatic school-grade placement. The academic team should review the question content and age suitability before launch.
+- The local course editor supports minimum and maximum learner ages.
+- Parent guide includes a practical printable preparation checklist.
+
+No public hosting changes are made by editing this branch.
