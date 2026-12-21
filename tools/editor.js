@@ -12,12 +12,14 @@ function render(){
 function load(id){
  const c=draft.find(item=>item.id===id);
  form.reset(); editing=c?.id||null;
- if(c){for(const key of ["id","title","subject","format","age","icon","color","status","description"])form.elements[key].value=c[key];form.elements.topics.value=c.topics.join("\n");form.elements.featured.checked=!!c.featured;}
+ if(c){for(const key of ["id","title","subject","format","age","ageMin","ageMax","icon","color","status","description"])form.elements[key].value=c[key];form.elements.topics.value=c.topics.join("\n");form.elements.featured.checked=!!c.featured;}
  document.getElementById("delete").disabled=!editing;message.hidden=true;
 }
 form.addEventListener("submit",e=>{
  e.preventDefault();
  const fd=new FormData(form), next=Object.fromEntries(fd.entries());
+ next.ageMin=Number(next.ageMin);next.ageMax=Number(next.ageMax);
+ if(!Number.isInteger(next.ageMin)||!Number.isInteger(next.ageMax)||next.ageMin<4||next.ageMax>18||next.ageMin>next.ageMax)return say("Choose a valid age range from 4 to 18.");
  if(draft.some(c=>c.id===next.id&&c.id!==editing))return say("Choose a unique ID.");
  if(next.format==="Recorded"&&!["coming-soon","available"].includes(next.status))return say("Choose a recorded-course status.");
  if(next.format!=="Recorded"&&["coming-soon","available"].includes(next.status))return say("Choose a live or enquiry status.");
